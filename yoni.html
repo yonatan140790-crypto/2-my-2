@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="he">
+<head>
+<meta charset="UTF-8">
+<title>משחק חללית נגד חייזרים</title>
+<style>
+body {
+    margin: 0;
+    overflow: hidden;
+    background: black;
+    color: white;
+    font-family: Arial;
+}
+
+canvas {
+    display: block;
+    margin: auto;
+    background: radial-gradient(circle, #000 40%, #020024 100%);
+}
+
+#score {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    font-size: 24px;
+}
+</style>
+</head>
+<body>
+
+<div id="score">ניקוד: 0</div>
+<canvas id="gameCanvas" width="800" height="600"></canvas>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+let score = 0;
+let gameOver = false;
+
+// תמונות
+const playerImg = new Image();
+playerImg.src = "https://cdn-icons-png.flaticon.com/512/2240/2240745.png";
+
+const alienImg = new Image();
+alienImg.src = "https://png.pngtree.com/png-clipart/20250817/original/pngtree-classic-green-alien-figure-png-image_21721022.png";
+
+const bulletImg = new Image();
+bulletImg.src = "https://cdn-icons-png.flaticon.com/512/224/224679.png";
+
+// 🔊 סאונדים
+const shootSound = new Audio("mixkit-falling-hit-757.wav");
+const hitSound = new Audio("mixkit-impact-of-a-strong-punch-2155.mp3");
+const gameOverSound = new Audio("mixkit-retro-arcade-game-over-470.wav");
+
+// שחקן
+const player = {
+    x: canvas.width / 2 - 30,
+    y: canvas.height - 80,
+    width: 60,
+    height: 60,
+    speed: 7
+};
+
+// קליעים
+let bullets = [];
+
+// חייזרים
+let aliens = [];
+
+// שליטה
+let keys = {};
+
+// מקלדת
+document.addEventListener("keydown", (e) => {
+    keys[e.code] = true;
+
+    // ירי
+    if (e.code === "Space") {
+        shootSound.currentTime = 0;
+        shootSound.play();
+
+        bullets.push({
+            x: player.x + player.width / 2 - 5,
+            y: player.y,
+            width: 30,
+            height: 50,
+            speed: 10
+        });
+    }
+});
+
+document.addEventListener("keyup", (e) => {
+    keys[e.code] = false;
+});
+
+// יצירת חייזרים
+function spawnAlien() {
+    aliens.push({
+        x: Math.random() * (canvas.width - 50),
+        y: -50,
+        width: 50,
+        height: 50,
+        speed: 2 + Math.random() * 2
+    });
+}
+
+// פגיעה
+function collision(a, b) {
+    return (
+        a.x < b.x + b.width &&
+        a.x + a.width > b.x &&
+        a.y < b.y + b.height &&
+        a.y + a.height > b.y
+    );
+}
+
+// עדכון
+function update() {
+    if (gameOver) return;
+
+    // תנועה
+    if (keys["ArrowLeft"] && player.x > 0) player.x -= player.speed;
+    if (keys["ArrowRight"] && player.x < canvas.width - player.width) player.x += player.speed;
+
+    // קליעים
+    for (let i = bullets.length - 1; i >= 0; i--) {
+        bullets[i].y -= bullets[i].speed;
+        if (bullets[i].y < 0) bullets.splice(i, 1);
+    }
+
+    // חייזרים
+    for (let i = aliens.length - 1; i >= 0; i--) {
+        aliens[i].y += aliens[i].speed;
+
+        if (collision(aliens[i], player)) {
+            gameOver = true;
+            gameOverSound.currentTime = 0;
+            gameOverSound.play();
+        }
+
+        if (aliens[i].y > canvas.height) {
+            aliens.splice(i, 1);
+        }
+    }
+
+    // פגיעות
+    for (let i = aliens.length - 1; i >= 0; i--) {
+        for (let j = bullets.length - 1; j >= 0; j--) {
+            if (collision(aliens[i], bullets[j])) {
+                hitSound.currentTime = 0;
+                hitSound.play();
+
+                aliens.splice(i, 1);
+                bullets.splice(j, 1);
+                score += 10;
+                document.getElementById("score").innerText = "ניקוד: " + score;
+                break;
+            }
+        }
+    }
+}
+
+// ציור
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.drawImage(playerImg, player.x, player.y, player.width, player.height);
+
+    bullets.forEach(b => {
+        ctx.drawImage(bulletImg, b.x, b.y, b.width, b.height);
+    });
+
+    aliens.forEach(a => {
+        ctx.drawImage(alienImg, a.x, a.y, a.width, a.height);
+    });
+
+    if (gameOver) {
+        ctx.fillStyle = "red";
+        ctx.font = "50px Arial";
+        ctx.fillText("GAME OVER", canvas.width / 2 - 150, canvas.height / 2);
+    }
+}
+
+// לולאה
+function gameLoop() {
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+// התחלה
+setInterval(spawnAlien, 800);
+gameLoop();
+</script>
+
+</body>
+</html>
